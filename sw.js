@@ -1,12 +1,19 @@
-const CACHE = 'kashkoli-7274234c';
+const CACHE = 'kashkoli-9c1e5b02';
 const FILES = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png'];
-let READY = false, FILLING = null;
-function fill() { if (FILLING) return FILLING; FILLING = caches.open(CACHE).then(c => Promise.all(FILES.map(f => c.add(new Request(f, { cache: 'reload' })).catch(() => {})))).then(() => caches.open(CACHE)).then(c => c.keys()).then(ks => { READY = ks.length > 0; FILLING = null; }).catch(() => { FILLING = null; }); return FILLING; }
+let FILLING = null;
+function fill() { if (FILLING) return FILLING; FILLING = caches.open(CACHE).then(c => Promise.all(FILES.map(f => c.add(new Request(f, { cache: 'reload' })).catch(() => {})))).catch(() => {}).then(() => { FILLING = null; }); return FILLING; }
 self.addEventListener('install', e => { e.waitUntil(fill().then(() => self.skipWaiting())); });
-self.addEventListener('activate', e => { e.waitUntil(caches.open(CACHE).then(c => c.keys()).then(ks => { READY = READY || ks.length > 0; }).catch(() => {}).then(() => caches.keys()).then(ks => Promise.all(ks.filter(k => k.startsWith('kashkoli-') && k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
+self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('kashkoli-') && k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener('fetch', e => {
   const r = e.request; if (r.method !== 'GET') return; const u = new URL(r.url); if (u.origin !== location.origin) return;
-  // If Cache Storage is empty or unavailable, stay transparent so the browser/WebView HTTP cache behaves like the pre-SW version, and refill in the background.
-  if (!READY) { fill(); return; }
-  e.respondWith(caches.match(r, { ignoreSearch: true }).then(hit => hit || fetch(r).then(res => { if (res.ok) { const cp = res.clone(); caches.open(CACHE).then(c => c.put(r, cp)); } return res; }).catch(() => r.mode === 'navigate' ? caches.match('./index.html').then(m => m || Response.error()) : Response.error())));
+  // Serve the cached app whenever it is there (covers cold starts with a restarted SW). If the cache
+  // is empty or Cache Storage is unavailable, fall through to the network stack (WebView HTTP cache
+  // behaves like the pre-SW version) and self-heal the cache from good responses.
+  e.respondWith(
+    caches.open(CACHE).then(c => c.match(r, { ignoreSearch: true })).catch(() => null).then(hit => {
+      if (hit) return hit;
+      return fetch(r).then(res => { if (res.ok) { const cp = res.clone(); caches.open(CACHE).then(c => c.put(r, cp)).catch(() => {}); } return res; })
+        .catch(() => r.mode === 'navigate' ? caches.match('./index.html').then(m => m || Response.error()) : Response.error());
+    })
+  );
 });
