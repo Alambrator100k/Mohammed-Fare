@@ -1212,7 +1212,7 @@ body.dark #tab-settings>h2{color:var(--text) !important}
 <script>
 'use strict';
 /* ============ كشكولي v2 ============ */
-const VER = '2.1.0';
+const VER = '2.1.1';
 const DB_NAME = 'kashkoli', DB_VER = 4;
 const ALL = ['customers', 'transactions', 'invoices', 'products', 'tasks', 'settings', 'pending', 'expenses', 'trash', 'snapshots'];
 const DATA = ['customers', 'transactions', 'invoices', 'products', 'tasks', 'settings', 'expenses'];
@@ -1840,7 +1840,7 @@ let SELL = [];
 function sellOptions() { return '<option value="">اختر سلعة</option>' + SELL.map((s, i) => '<option value="' + i + '">' + e(s.label) + ' (' + fmtN(s.stock) + ')</option>').join(''); }
 function rowHTML(d) {
     d = d || {};
-    return '<div class="srow"' + (d.pid != null ? ' data-pid="' + d.pid + '"' : '') + (d.vid ? ' data-vid="' + d.vid + '"' : '') + '><select class="pick">' + sellOptions() + '</select><input class="nm" placeholder="اسم السلعة" value="' + e(d.name || '') + '"><input class="q" type="number" min="1" step="1" value="' + (d.q || 1) + '"><input class="pr" type="number" min="0" step="0.01" placeholder="السعر" value="' + (d.price != null ? d.price : '') + '"><span class="ln">0</span><button type="button" class="item-remove" data-act="rmRow"><i class="fas fa-times"></i></button></div>';
+    return '<div class="srow"' + (d.pid != null ? ' data-pid="' + d.pid + '"' : '') + (d.vid ? ' data-vid="' + d.vid + '"' : '') + '><select class="pick">' + sellOptions() + '</select><input class="nm" placeholder="اسم السلعة (اختياري)" value="' + e(d.name || '') + '"><input class="q" type="number" min="1" step="1" value="' + (d.q || 1) + '"><input class="pr" type="number" min="0" step="0.01" placeholder="السعر" value="' + (d.price != null ? d.price : '') + '"><span class="ln">0</span><button type="button" class="item-remove" data-act="rmRow"><i class="fas fa-times"></i></button></div>';
 }
 function openSale(cid) {
     SELL = sellables();
@@ -1880,7 +1880,7 @@ function addScanned(code) {
 async function saveSale(f) {
     const d = new FormData(f); let cv = String(d.get('cust') || '');
     if (!cv) return toast('اختر العميل', 'error');
-    const rows = readRows().filter(r => r.item && r.quantity > 0);
+    const rows = readRows().filter(r => (r.item || r.pid != null || r.price > 0) && r.quantity > 0);
     if (!rows.length) return toast('أضف سلعة واحدة على الأقل', 'error');
     if (rows.some(r => r.price < 0)) return toast('سعر غير صحيح', 'error');
     const { sub, disc, tax, total } = recalc(); let paid = r2(num(d.get('paid')));
@@ -1898,7 +1898,7 @@ async function saveSale(f) {
     if (!P.allowNegStock) for (const k in need) { const [pid, vid] = k.split('|'); const p = getProduct(+pid); const avail = vid ? ((p.variants.find(v => v.id === vid) || {}).qty || 0) : (p.quantity || 0); if (need[k] > avail) return toast('المخزون غير كافٍ: ' + p.name + ' (المتوفر ' + fmtN(avail) + ')', 'error'); }
     const after = r2(bBefore + (total - paid));
     if (cust.creditLimit > 0 && after > cust.creditLimit && !await ask('الرصيد سيصبح ' + M(after) + ' وهو أكبر من حد الدين (' + M(cust.creditLimit) + '). متابعة؟', 'متابعة', false)) return;
-    const items = rows.map(r => { const p = r.pid != null ? getProduct(r.pid) : S.products.find(x => x.name === r.item); return { item: r.item, quantity: r.quantity, price: r.price, productId: p ? p.id : null, vid: r.vid, cost: p ? (p.purchasePrice || 0) : 0 }; });
+    const items = rows.map(r => { const p = r.pid != null ? getProduct(r.pid) : (r.item ? S.products.find(x => x.name === r.item) : null); return { item: r.item || 'فارغ', quantity: r.quantity, price: r.price, productId: p ? p.id : null, vid: r.vid, cost: p ? (p.purchasePrice || 0) : 0 }; });
     const txid = nextId('transactions'), invid = nextId('invoices'), day = dayKey(ts).replace(/-/g, ''), pre = (P.invPrefix || 'INV') + '-' + day + '-';
     let seq = S.invoices.filter(i => (i.invoiceNumber || '').startsWith(pre)).reduce((m, i) => Math.max(m, parseInt(i.invoiceNumber.slice(pre.length)) || 0), 0) + 1, no = pre + String(seq).padStart(4, '0');
     while (S.invoices.some(i => i.invoiceNumber === no)) { seq++; no = pre + String(seq).padStart(4, '0'); }
