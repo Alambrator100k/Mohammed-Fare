@@ -1,4 +1,4 @@
-const CACHE = 'kashkoli-9c1e5b02';
+const CACHE = 'kashkoli-3e781ab6';
 const FILES = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png'];
 let FILLING = null;
 function fill() { if (FILLING) return FILLING; FILLING = caches.open(CACHE).then(c => Promise.all(FILES.map(f => c.add(new Request(f, { cache: 'reload' })).catch(() => {})))).catch(() => {}).then(() => { FILLING = null; }); return FILLING; }
